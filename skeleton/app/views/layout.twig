@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+    <header class="wrap site-header">
+        <a class="brand" href="{{ url('home') }}">{{ app_name }}</a>
+        <nav aria-label="Main">
+            <a href="{{ url('home') }}">Home</a>
+        </nav>
+    </header>
+    <main class="wrap">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="wrap site-footer">Built with PromptIgniter</footer>
+</body>
+</html>

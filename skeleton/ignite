@@ -1,0 +1,73 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use PromptIgniter\App;
+use PromptIgniter\Migrator;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$manifest = json_decode(file_get_contents(__DIR__ . '/igniter.json'), true, flags: JSON_THROW_ON_ERROR);
+$console = new Application('PromptIgniter', $manifest['promptigniter']);
+
+$console->register('serve')
+    ->setDescription('Run the app on your machine')
+    ->addOption('port', 'p', InputOption::VALUE_REQUIRED, 'Port to listen on', '8000')
+    ->setCode(function (InputInterface $input, OutputInterface $output): int {
+        $address = 'localhost:' . (int) $input->getOption('port');
+        $output->writeln("<info>Ignited:</info> http://$address  (Ctrl+C to stop)");
+        putenv('APP_DEBUG=1');
+        passthru(sprintf(
+            '%s -S %s -t %s %s',
+            escapeshellarg(PHP_BINARY),
+            escapeshellarg($address),
+            escapeshellarg(__DIR__ . '/public'),
+            escapeshellarg(__DIR__ . '/public/index.php'),
+        ), $status);
+
+        return $status;
+    });
+
+$console->register('migrate')
+    ->setDescription('Run any new database migrations')
+    ->setCode(function (InputInterface $input, OutputInterface $output): int {
+        $ran = (new Migrator((new App(__DIR__))->database, __DIR__ . '/app/migrations'))->run();
+        $output->writeln($ran === [] ? 'Nothing to migrate.' : array_map(fn ($name) => "<info>Ran</info> $name", $ran));
+
+        return 0;
+    });
+
+$console->register('routes')
+    ->setDescription('List every route')
+    ->setCode(function (InputInterface $input, OutputInterface $output): int {
+        $rows = [];
+        foreach ((new App(__DIR__))->router->routes as $name => $route) {
+            [$class, $method] = $route->getDefault('_handler');
+            $rows[] = [implode('|', $route->getMethods()), $route->getPath(), $name, "$class::$method"];
+        }
+        (new SymfonyStyle($input, $output))->table(['Method', 'Path', 'Name', 'Handler'], $rows);
+
+        return 0;
+    });
+
+$console->register('story')
+    ->setDescription('Show the prompts that built this app')
+    ->setCode(function (InputInterface $input, OutputInterface $output) use ($manifest): int {
+        if ($manifest['story'] === []) {
+            $output->writeln('No story yet. Ask Claude to build something.');
+        }
+        foreach ($manifest['story'] as $i => $step) {
+            $output->writeln(sprintf('%d. "%s"', $i + 1, $step['prompt']), OutputInterface::OUTPUT_RAW);
+            $output->writeln("   {$step['skill']}, {$step['date']}: {$step['result']}\n", OutputInterface::OUTPUT_RAW);
+        }
+
+        return 0;
+    });
+
+exit($console->run());

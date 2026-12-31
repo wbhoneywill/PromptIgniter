@@ -1,0 +1,47 @@
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#fffaf5, #17110e);
+    --surface: light-dark(#ffffff, #221915);
+    --text: light-dark(#2a1a12, #f6ebe3);
+    --muted: light-dark(#775d50, #b9a094);
+    --line: light-dark(#eeddd0, #3b2b24);
+    --accent: light-dark(#c2370a, #ff8a4c);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 1.0625rem/1.6 system-ui, sans-serif;
+}
+
+.wrap { width: min(100% - 2.5rem, 46rem); margin-inline: auto; }
+main { padding-block: 3rem; }
+a { color: var(--accent); }
+h1 { font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 1rem; text-wrap: balance; }
+h2 { line-height: 1.25; margin-top: 2.5rem; }
+
+.site-header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline; justify-content: space-between; padding-block: 1.25rem; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.site-header a { color: inherit; text-decoration: none; }
+.site-header nav a:hover { color: var(--accent); }
+.brand { font-weight: 700; }
+.site-footer { padding-block: 2rem; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
+
+.lead { font-size: 1.25rem; color: var(--muted); max-width: 34rem; }
+.eyebrow { color: var(--accent); font-weight: 700; margin: 0 0 .5rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+
+.spark { font: 700 6rem/1 Georgia, serif; margin: 0 0 1rem; color: var(--accent); }
+.prompts { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: .75rem; }
+.prompts li { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; padding: .9rem 1.1rem; font-family: ui-monospace, monospace; font-size: .95rem; }
+.prompts li::before { content: "> "; color: var(--accent); font-weight: 700; }
+
+label { display: block; font-weight: 600; margin-bottom: .3rem; }
+input, textarea, select { width: 100%; padding: .65rem .8rem; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--muted); border-radius: .5rem; }
+button, .button { display: inline-block; padding: .65rem 1.2rem; font: inherit; font-weight: 600; color: light-dark(#fff, #17110e); background: var(--accent); border: 0; border-radius: .5rem; cursor: pointer; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+pre { overflow-x: auto; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; font-size: .85rem; }

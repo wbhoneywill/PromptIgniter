@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use PromptIgniter\App;
+use PromptIgniter\Csrf;
+use PromptIgniter\Migrator;
+use PromptIgniter\View;
+use Symfony\Component\HttpFoundation\Request;
+
+/** The framework's own promises. If one of these fails, something in core/ broke. */
+final class CoreTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->app->router->get('/_test/item/{id<\d+>}', [CoreTestController::class, 'item'], '_test.item');
+        $this->app->router->post('/_test/save', [CoreTestController::class, 'save'], '_test.save');
+        $this->app->router->get('/_test/boom', [CoreTestController::class, 'boom'], '_test.boom');
+    }
+
+    public function test_placeholders_are_passed_and_arrays_become_json(): void
+    {
+        $response = $this->get('/_test/item/42');
+
+        $this->assertStatus(200, $response);
+        self::assertSame('{"id":42,"path":"\/_test\/item\/42"}', $response->getContent());
+        self::assertSame('/_test/item/7', $this->app->router->url('_test.item', ['id' => 7]));
+    }
+
+    public function test_unknown_pages_and_bad_placeholders_are_404(): void
+    {
+        $this->assertStatus(404, $this->get('/nope'));
+        $this->assertStatus(404, $this->get('/_test/item/abc'));
+    }
+
+    public function test_wrong_method_is_405(): void
+    {
+        $response = $this->get('/_test/save');
+
+        $this->assertStatus(405, $response);
+        self::assertSame('POST', $response->headers->get('Allow'));
+    }
+
+    public function test_posts_need_a_valid_csrf_token(): void
+    {
+        $this->assertStatus(200, $this->post('/_test/save'));
+        $this->assertStatus(419, $this->post('/_test/save', ['_token' => 'wrong']));
+        $this->assertStatus(419, $this->post('/_test/save', ['_token' => ['array']]));
+        $this->assertStatus(419, $this->app->handle(Request::create('/_test/save', 'POST')));
+    }
+
+    public function test_templates_escape_output_and_provide_the_csrf_field(): void
+    {
+        $view = new View($this->app, new Csrf($this->session));
+        $twig = (new \ReflectionProperty($view, 'twig'))->getValue($view);
+        $html = $twig->createTemplate('{{ text }}{{ csrf_field() }}')->render(['text' => '<script>']);
+
+        self::assertSame(
+            '&lt;script&gt;<input type="hidden" name="_token" value="' . $this->session->get('_csrf') . '">',
+            $html,
+        );
+    }
+
+    public function test_errors_only_show_details_in_debug_mode(): void
+    {
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            self::assertStringContainsString('secret detail', (string) $this->get('/_test/boom')->getContent());
+
+            $live = new App($this->app->root, ['debug' => false] + $this->app->config, $this->session);
+            $live->router->get('/_test/boom', [CoreTestController::class, 'boom'], '_test.boom');
+            $response = $live->handle(Request::create('/_test/boom'));
+        } finally {
+            ini_set('error_log', (string) $log);
+        }
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringNotContainsString('secret detail', (string) $response->getContent());
+    }
+
+    public function test_migrations_run_once_in_order(): void
+    {
+        $dir = sys_get_temp_dir() . '/pi_' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        file_put_contents("$dir/002_add.php", '<?php return fn ($schema) => $schema->table("things", fn ($t) => $t->string("name")->nullable());');
+        file_put_contents("$dir/001_create.php", '<?php return fn ($schema) => $schema->create("things", fn ($t) => $t->id());');
+
+        try {
+            $migrator = new Migrator($this->app->database, $dir);
+            self::assertSame(['001_create', '002_add'], $migrator->run());
+            self::assertSame([], $migrator->run());
+            self::assertTrue($this->app->database->getConnection()->getSchemaBuilder()->hasColumn('things', 'name'));
+        } finally {
+            array_map(unlink(...), glob("$dir/*.php"));
+            rmdir($dir);
+        }
+    }
+}
+
+final class CoreTestController
+{
+    public function item(int $id, Request $request): array
+    {
+        return ['id' => $id, 'path' => $request->getPathInfo()];
+    }
+
+    public function save(): string
+    {
+        return 'saved';
+    }
+
+    public function boom(): never
+    {
+        throw new \RuntimeException('secret detail');
+    }
+}
