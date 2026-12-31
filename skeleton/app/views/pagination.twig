@@ -1,0 +1,8 @@
+{# {{ include('pagination.twig', {items: clients}) }} #}
+{% if items.hasPages() %}
+    <nav class="pagination" aria-label="Pages">
+        {% if items.previousPageUrl() %}<a href="{{ items.previousPageUrl() }}" rel="prev">Previous</a>{% endif %}
+        <span>Page {{ items.currentPage() }} of {{ items.lastPage() }}</span>
+        {% if items.nextPageUrl() %}<a href="{{ items.nextPageUrl() }}" rel="next">Next</a>{% endif %}
+    </nav>
+{% endif %}

@@ -1,0 +1,20 @@
+{% extends 'layout.twig' %}
+{% import 'forms.twig' as form %}
+
+{% block title %}{{ client.exists ? 'Edit client' : 'Add client' }} · {{ app_name }}{% endblock %}
+
+{% block content %}
+    <h1>{{ client.exists ? 'Edit client' : 'Add client' }}</h1>
+
+    <form method="post">
+        {{ csrf_field() }}
+        {{ form.input('name', 'Name', client.name, {required: true, maxlength: 255}) }}
+        {{ form.input('email', 'Email', client.email, {type: 'email', required: true, maxlength: 255}) }}
+        {{ form.input('phone', 'Phone (optional)', client.phone, {type: 'tel', maxlength: 50}) }}
+        {{ form.textarea('notes', 'Notes (optional)', client.notes) }}
+        <div class="actions">
+            <button>Save client</button>
+            <a href="{{ client.exists ? url('clients.show', {id: client.id}) : url('clients.index') }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

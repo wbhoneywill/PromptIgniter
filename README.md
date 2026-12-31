@@ -18,6 +18,8 @@ Then keep going:
 
 ```
 Add an about page that tells our story
+Add clients with a name, email and phone number
+Add invoices for those clients
 ```
 
 Run `php ignite serve` to see it, and `php ignite story` to see the prompts that built it.
@@ -28,13 +30,13 @@ Run `php ignite serve` to see it, and `php ignite story` to see the prompts that
 |---|---|---|
 | `pi-new` | Creates an app and gets it running | Ready |
 | `pi-page` | Adds a page, its route, menu link and test | Ready |
-| `pi-crud` | Adds a model with list, create, edit and delete | Planned |
+| `pi-crud` | Adds something to manage, with list, view, add, edit and delete | Ready |
 | `pi-auth` | Adds register, login and logout | Planned |
 | `pi-api` | Adds a JSON API | Planned |
 
 ## What's inside
 
-The core is a few hundred lines in [`skeleton/core`](skeleton/core), standing on parts you already know: Symfony's routing, HTTP and console components, Laravel's container and Eloquent, and Twig. It uses SQLite, so there is no database to set up.
+The core is a few hundred lines in [`skeleton/core`](skeleton/core), standing on parts you already know: Symfony's routing, HTTP and console components, Laravel's container, Eloquent and validation, and Twig. It uses SQLite, so there is no database to set up.
 
 ## If you're an agent
 

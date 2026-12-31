@@ -30,7 +30,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     protected function get(string $path): Response
     {
-        return $this->app->handle(Request::create($path));
+        return $this->app->handle(Request::create($path, cookies: $this->cookies()));
     }
 
     /** Submits a form, with a valid CSRF token unless you pass your own _token. */
@@ -38,7 +38,31 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         $data += ['_token' => (new Csrf($this->session))->token()];
 
-        return $this->app->handle(Request::create($path, 'POST', $data));
+        return $this->app->handle(Request::create($path, 'POST', $data, $this->cookies()));
+    }
+
+    /** Submits a form and follows the redirect, returning the page the visitor ends up on. */
+    protected function submit(string $path, array $data = []): Response
+    {
+        $response = $this->post($path, $data);
+        $this->assertStatus(303, $response);
+
+        return $this->get((string) $response->headers->get('Location'));
+    }
+
+    protected function assertSee(string $text, Response $response): void
+    {
+        self::assertStringContainsString(htmlspecialchars($text, ENT_QUOTES), (string) $response->getContent());
+    }
+
+    protected function assertDontSee(string $text, Response $response): void
+    {
+        self::assertStringNotContainsString(htmlspecialchars($text, ENT_QUOTES), (string) $response->getContent());
+    }
+
+    private function cookies(): array
+    {
+        return [$this->session->getName() => 'test'];
     }
 
     protected function assertStatus(int $expected, Response $response): void

@@ -1,0 +1,46 @@
+{# Form fields with labels, errors and refilled values built in.
+
+   {% import 'forms.twig' as form %}
+   {{ form.input('email', 'Email', client.email, {type: 'email', required: true}) }}
+   {{ form.textarea('notes', 'Notes', client.notes) }}
+   {{ form.select('status', 'Status', {draft: 'Draft', sent: 'Sent'}, invoice.status) }}
+#}
+
+{% macro input(name, label, value, attrs) %}
+    <div class="field">
+        <label for="{{ name }}">{{ label }}</label>
+        <input id="{{ name }}" name="{{ name }}" value="{{ old(name, value) }}"{{ _self.attributes(name, {type: 'text'}|merge(attrs ?? {})) }}>
+        {{ _self.message(name) }}
+    </div>
+{% endmacro %}
+
+{% macro textarea(name, label, value, attrs) %}
+    <div class="field">
+        <label for="{{ name }}">{{ label }}</label>
+        <textarea id="{{ name }}" name="{{ name }}"{{ _self.attributes(name, {rows: 5}|merge(attrs ?? {})) }}>{{ "\n" ~ old(name, value) }}</textarea>
+        {{ _self.message(name) }}
+    </div>
+{% endmacro %}
+
+{% macro select(name, label, options, value, attrs) %}
+    {% set selected = old(name, value) %}
+    <div class="field">
+        <label for="{{ name }}">{{ label }}</label>
+        <select id="{{ name }}" name="{{ name }}"{{ _self.attributes(name, attrs ?? {}) }}>
+            <option value="">Choose…</option>
+            {% for key, text in options %}
+                <option value="{{ key }}"{{ key ~ '' is same as(selected ~ '') ? ' selected' }}>{{ text }}</option>
+            {% endfor %}
+        </select>
+        {{ _self.message(name) }}
+    </div>
+{% endmacro %}
+
+{% macro attributes(name, attrs) %}
+    {%- for key, value in attrs %}{% if value is same as(true) %} {{ key }}{% elseif value is not same as(false) %} {{ key }}="{{ value }}"{% endif %}{% endfor -%}
+    {%- if error(name) %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif -%}
+{% endmacro %}
+
+{% macro message(name) %}
+    {%- if error(name) %}<p class="field-error" id="{{ name }}-error">{{ error(name) }}</p>{% endif -%}
+{% endmacro %}

@@ -6,10 +6,15 @@ namespace PromptIgniter;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Database;
+use Illuminate\Database\Eloquent\Model as Eloquent;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Pagination\Paginator;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
@@ -28,7 +33,7 @@ final class App
     public function __construct(
         public readonly string $root,
         array $config = [],
-        private ?SessionInterface $session = null,
+        private ?FlashBagAwareSessionInterface $session = null,
     ) {
         $this->config = array_replace(require $root . '/config.php', $config);
         $this->container = new Container();
@@ -50,6 +55,13 @@ final class App
         } catch (MethodNotAllowedException $e) {
             $response = $this->error(405, 'Method not allowed');
             $response->headers->set('Allow', implode(', ', $e->getAllowedMethods()));
+        } catch (InvalidInput $e) {
+            // Forms post to the URL that shows them, so "back to the form" is this same URL.
+            $this->session->getFlashBag()->set('errors', $e->errors);
+            $this->session->getFlashBag()->set('old', $e->old);
+            $response = new RedirectResponse($request->getRequestUri(), 303);
+        } catch (BadRequestException) {
+            $response = $this->error(400, 'That request did not make sense');
         } catch (HttpException $e) {
             $response = $this->error($e->status, $e->getMessage());
         } catch (Throwable $e) {
@@ -66,10 +78,14 @@ final class App
         $request->setSession($session);
 
         $csrf = new Csrf($session);
-        $view = new View($this, $csrf);
+        $view = new View($this, $csrf, $request);
+
+        Paginator::currentPathResolver(fn (): string => $request->getPathInfo());
+        Paginator::currentPageResolver(fn (string $name = 'page'): int => min(max(1, $request->query->getInt($name, 1)), 1_000_000));
 
         $this->container->instance(Request::class, $request);
         $this->container->instance(SessionInterface::class, $session);
+        $this->container->instance(FlashBagAwareSessionInterface::class, $session);
         $this->container->instance(View::class, $view);
 
         [$handler, $params] = $this->router->match($request);
@@ -97,7 +113,7 @@ final class App
         return new Response((string) ob_get_clean(), $status);
     }
 
-    private function startSession(Request $request): SessionInterface
+    private function startSession(Request $request): FlashBagAwareSessionInterface
     {
         return new Session(new NativeSessionStorage([
             'use_strict_mode' => 1,
@@ -118,6 +134,10 @@ final class App
         $database->addConnection($config);
         $database->setAsGlobal();
         $database->bootEloquent();
+
+        // While developing, fail loudly on a query per row and on fields missing from $fillable.
+        Eloquent::preventLazyLoading($this->config['debug']);
+        Eloquent::preventSilentlyDiscardingAttributes($this->config['debug']);
 
         return $database;
     }

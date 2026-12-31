@@ -1,0 +1,27 @@
+{% extends 'layout.twig' %}
+
+{% block title %}{{ client.name }} · {{ app_name }}{% endblock %}
+
+{% block content %}
+    <div class="page-head">
+        <h1>{{ client.name }}</h1>
+        <a class="button" href="{{ url('clients.edit', {id: client.id}) }}">Edit</a>
+    </div>
+
+    <dl>
+        <dt>Email</dt>
+        <dd><a href="mailto:{{ client.email }}">{{ client.email }}</a></dd>
+        <dt>Phone</dt>
+        <dd>{{ client.phone ?: '–' }}</dd>
+        <dt>Notes</dt>
+        <dd>{{ client.notes ?: '–' }}</dd>
+    </dl>
+
+    <div class="actions">
+        <a href="{{ url('clients.index') }}">All clients</a>
+        <form method="post" action="{{ url('clients.delete', {id: client.id}) }}" onsubmit="return confirm('Delete this client?')">
+            {{ csrf_field() }}
+            <button class="link-danger">Delete client</button>
+        </form>
+    </div>
+{% endblock %}

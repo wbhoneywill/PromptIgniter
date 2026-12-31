@@ -1,0 +1,32 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Clients · {{ app_name }}{% endblock %}
+
+{% block content %}
+    <div class="page-head">
+        <h1>Clients</h1>
+        <a class="button" href="{{ url('clients.create') }}">Add client</a>
+    </div>
+
+    {% if clients.isEmpty() %}
+        <p class="lead">No clients yet.</p>
+    {% else %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th></tr>
+                </thead>
+                <tbody>
+                    {% for client in clients %}
+                        <tr>
+                            <td><a href="{{ url('clients.show', {id: client.id}) }}">{{ client.name }}</a></td>
+                            <td>{{ client.email }}</td>
+                            <td>{{ client.phone ?: '–' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ include('pagination.twig', {items: clients}) }}
+    {% endif %}
+{% endblock %}

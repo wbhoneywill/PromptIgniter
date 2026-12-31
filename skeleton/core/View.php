@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PromptIgniter;
 
+use Symfony\Component\HttpFoundation\Request;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Twig\Markup;
@@ -13,8 +14,9 @@ use Twig\TwigFunction;
 final class View
 {
     private Environment $twig;
+    private array $flashed = [];
 
-    public function __construct(App $app, Csrf $csrf)
+    public function __construct(App $app, Csrf $csrf, private Request $request)
     {
         $this->twig = new Environment(new FilesystemLoader($app->root . '/app/views'), [
             'strict_variables' => true,
@@ -28,10 +30,28 @@ final class View
             '<input type="hidden" name="_token" value="' . $csrf->token() . '">',
             'UTF-8',
         )));
+
+        // For forms: the message for a field, and what was typed before the form came back with errors.
+        $this->twig->addFunction(new TwigFunction('error', fn (string $field) => $this->flashed('errors')[$field] ?? null));
+        $this->twig->addFunction(new TwigFunction('old', function (string $field, mixed $default = null): mixed {
+            $old = $this->flashed('old');
+            $value = $old === [] ? $default : ($old[$field] ?? null);
+
+            return is_array($value) ? null : $value;
+        }));
+        $this->twig->addFunction(new TwigFunction('message', fn () => $this->flashed('message')[0] ?? null));
     }
 
     public function render(string $template, array $data = []): string
     {
         return $this->twig->render($template, $data);
+    }
+
+    /** Flashed data lasts for one page. Visitors without a session have none, so don't start one to look. */
+    private function flashed(string $type): array
+    {
+        return $this->flashed[$type] ??= $this->request->hasPreviousSession()
+            ? $this->request->getSession()->getFlashBag()->get($type)
+            : [];
     }
 }

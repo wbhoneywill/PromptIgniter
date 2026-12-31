@@ -7,6 +7,9 @@ namespace Tests;
 use PromptIgniter\App;
 use PromptIgniter\Csrf;
 use PromptIgniter\Migrator;
+use PromptIgniter\Model;
+use PromptIgniter\Redirect;
+use PromptIgniter\Validator;
 use PromptIgniter\View;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -18,6 +21,8 @@ final class CoreTest extends TestCase
         parent::setUp();
         $this->app->router->get('/_test/item/{id<\d+>}', [CoreTestController::class, 'item'], '_test.item');
         $this->app->router->post('/_test/save', [CoreTestController::class, 'save'], '_test.save');
+        $this->app->router->get('/_test/form', [CoreTestController::class, 'form'], '_test.form');
+        $this->app->router->post('/_test/form', [CoreTestController::class, 'submitForm'], '_test.form.submit');
         $this->app->router->get('/_test/boom', [CoreTestController::class, 'boom'], '_test.boom');
     }
 
@@ -54,7 +59,7 @@ final class CoreTest extends TestCase
 
     public function test_templates_escape_output_and_provide_the_csrf_field(): void
     {
-        $view = new View($this->app, new Csrf($this->session));
+        $view = new View($this->app, new Csrf($this->session), new Request());
         $twig = (new \ReflectionProperty($view, 'twig'))->getValue($view);
         $html = $twig->createTemplate('{{ text }}{{ csrf_field() }}')->render(['text' => '<script>']);
 
@@ -79,6 +84,53 @@ final class CoreTest extends TestCase
 
         self::assertSame(500, $response->getStatusCode());
         self::assertStringNotContainsString('secret detail', (string) $response->getContent());
+    }
+
+    public function test_invalid_forms_come_back_with_errors_and_input_but_never_passwords(): void
+    {
+        $page = $this->submit('/_test/form', ['email' => '"><b>nope', 'password' => 'hunter2', 'extra' => ['x']]);
+
+        $this->assertSee('The email field must be a valid email address.', $page);
+        $this->assertSee('"><b>nope', $page);
+        $this->assertDontSee('hunter2', $page);
+        $this->assertDontSee('must be a valid', $this->get('/_test/form'));
+    }
+
+    public function test_validated_data_is_trimmed_and_limited_to_the_rules(): void
+    {
+        $response = $this->post('/_test/form', ['email' => ' a@example.com ', 'password' => ' pass ', 'phone' => ' ', 'admin' => '1']);
+
+        self::assertSame(
+            ['email' => 'a@example.com', 'password' => ' pass ', 'phone' => null],
+            json_decode((string) $response->getContent(), true),
+        );
+    }
+
+    public function test_messages_show_once(): void
+    {
+        $redirect = new Redirect($this->app->router, $this->session);
+        self::assertSame('/', $redirect->to('home', message: 'Saved <it>.')->headers->get('Location'));
+
+        $this->assertSee('Saved <it>.', $this->get('/'));
+        $this->assertDontSee('Saved <it>.', $this->get('/'));
+    }
+
+    public function test_looking_at_a_page_does_not_start_a_session(): void
+    {
+        $this->app->handle(Request::create('/'));
+
+        self::assertFalse($this->session->isStarted());
+    }
+
+    public function test_templates_can_read_empty_model_fields(): void
+    {
+        $model = new class extends Model {
+            protected $fillable = ['phone'];
+        };
+
+        self::assertTrue(isset($model->phone));
+        self::assertNull($model->phone);
+        self::assertFalse(isset($model->typo));
     }
 
     public function test_migrations_run_once_in_order(): void
@@ -110,6 +162,24 @@ final class CoreTestController
     public function save(): string
     {
         return 'saved';
+    }
+
+    public function form(View $view): string
+    {
+        $twig = (new \ReflectionProperty($view, 'twig'))->getValue($view);
+
+        return $twig->createTemplate(
+            "{% import 'forms.twig' as form %}{{ form.input('email', 'Email') }}{{ form.input('password', 'Password') }}",
+        )->render();
+    }
+
+    public function submitForm(Request $request, Validator $validator): array
+    {
+        return $validator->validate($request, [
+            'email' => 'required|email',
+            'password' => 'required',
+            'phone' => 'nullable|string',
+        ]);
     }
 
     public function boom(): never

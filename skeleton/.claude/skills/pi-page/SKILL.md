@@ -23,4 +23,4 @@ description: Add a page to this PromptIgniter app, such as about, pricing, conta
 
 6. **Record it** in `story` in `igniter.json`, then tell the user the URL and any placeholders left to fill in.
 
-A page with a form that saves something is more than this skill covers: it needs a model, a migration and validation. Follow `CLAUDE.md` for those parts.
+If the page needs to store something, use `pi-crud` instead.
