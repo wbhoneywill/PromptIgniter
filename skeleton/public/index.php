@@ -16,4 +16,13 @@ if (PHP_SAPI === 'cli-server') {
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-(new App(dirname(__DIR__)))->handle(Request::createFromGlobals())->send();
+$app = new App(dirname(__DIR__));
+
+if ($app->config['trusted_proxies'] !== []) {
+    Request::setTrustedProxies(
+        $app->config['trusted_proxies'],
+        Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT,
+    );
+}
+
+$app->handle(Request::createFromGlobals())->send();

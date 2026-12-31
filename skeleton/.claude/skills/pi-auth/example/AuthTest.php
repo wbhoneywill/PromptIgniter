@@ -118,6 +118,16 @@ final class AuthTest extends TestCase
         $this->assertStatus(200, $this->get('/_test/private'));
     }
 
+    public function test_changing_a_password_logs_out_other_sessions(): void
+    {
+        $user = $this->logIn();
+        $this->assertStatus(200, $this->get('/_test/private'));
+
+        $user->update(['password' => password_hash('a different password', PASSWORD_BCRYPT, ['cost' => 4])]);
+
+        $this->assertStatus(303, $this->get('/_test/private'));
+    }
+
     public function test_a_deleted_user_is_no_longer_logged_in(): void
     {
         $this->logIn()->delete();

@@ -61,6 +61,18 @@ final class Router
         }
     }
 
+    /** @param array{class-string, string} $handler */
+    public function patch(string $path, array $handler, string $name): void
+    {
+        $this->add('PATCH', $path, $handler, $name);
+    }
+
+    /** @param array{class-string, string} $handler */
+    public function delete(string $path, array $handler, string $name): void
+    {
+        $this->add('DELETE', $path, $handler, $name);
+    }
+
     /** @return array{array{class-string, string}, array<string, string>, list<class-string>} handler, placeholders, guards */
     public function match(Request $request): array
     {

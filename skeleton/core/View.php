@@ -20,12 +20,18 @@ final class View
     {
         $this->twig = new Environment(new FilesystemLoader($app->root . '/app/views'), [
             'strict_variables' => true,
+            // By file name: plain text for name.txt.twig, HTML for everything else.
+            'autoescape' => 'name',
             'cache' => $app->config['debug'] ? false : $app->root . '/storage/twig',
             'auto_reload' => true,
         ]);
 
         $this->twig->addGlobal('app_name', $app->config['name']);
         $this->twig->addFunction(new TwigFunction('url', $app->router->url(...)));
+        $this->twig->addFunction(new TwigFunction(
+            'full_url',
+            fn (string $name, array $params = []): string => $app->config['url'] . $app->router->url($name, $params),
+        ));
         $this->twig->addFunction(new TwigFunction('csrf_field', fn () => new Markup(
             '<input type="hidden" name="_token" value="' . $csrf->token() . '">',
             'UTF-8',

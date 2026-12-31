@@ -64,7 +64,7 @@ When `app/Auth/Auth.php` exists, put the new routes inside the `RequireLogin` gu
 ## 4. Check it
 
 1. Test each screen as `ClientTest` does: listing, adding, a mistake, editing, deleting. Put at least two rows in the list test, or a missing `with()` goes unnoticed. Test anything special you added, such as money conversion or a refused delete.
-2. Run `composer test`, then `php ignite migrate`.
+2. Run `composer test`, then `php ignite backup` and `php ignite migrate`.
 3. With `php ignite serve` running, load the list and the add form. Don't leave made-up records in the user's database. Stop the server if you started it.
 
 ## 5. Finish

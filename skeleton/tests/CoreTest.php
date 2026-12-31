@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use PromptIgniter\App;
+use PromptIgniter\Backup;
 use PromptIgniter\Csrf;
 use PromptIgniter\Migrator;
 use PromptIgniter\Model;
+use PromptIgniter\ReadyCheck;
 use PromptIgniter\Redirect;
 use PromptIgniter\Router;
 use PromptIgniter\Validator;
@@ -170,6 +172,73 @@ final class CoreTest extends TestCase
         }
     }
 
+    public function test_api_requests_speak_json_and_skip_the_browser_session(): void
+    {
+        $this->app->router->post('/api/_test', [CoreTestController::class, 'submitForm'], '_test.api');
+        $this->app->router->get('/api/_test/boom', [CoreTestController::class, 'boom'], '_test.api.boom');
+        $this->app->router->get('/api/_test/session', [CoreTestController::class, 'session'], '_test.api.session');
+        $this->session->set('user_id', 1);
+        $send = fn (string $body, string $path = '/api/_test', string $method = 'POST') => $this->app->handle(
+            Request::create($path, $method, cookies: [$this->session->getName() => 'test'], server: ['CONTENT_TYPE' => 'application/json'], content: $body),
+        );
+
+        self::assertSame('{"email":"a@example.com","password":"x"}', $send('{"email":" a@example.com ","password":"x"}')->getContent());
+
+        $invalid = $send('{"email":"no"}');
+        $this->assertStatus(422, $invalid);
+        self::assertSame(['email', 'password'], array_keys(json_decode((string) $invalid->getContent(), true)['error']['fields']));
+
+        $this->assertStatus(400, $send('{broken'));
+        $this->assertStatus(400, $send('"text"'));
+        self::assertSame('{"error":{"message":"Page not found"}}', $send('', '/api/nope', 'GET')->getContent());
+        self::assertSame('{"user_id":null}', $send('', '/api/_test/session', 'GET')->getContent());
+    }
+
+    public function test_responses_carry_security_headers(): void
+    {
+        foreach (['/', '/nope'] as $path) {
+            self::assertSame('SAMEORIGIN', $this->get($path)->headers->get('X-Frame-Options'));
+            self::assertSame('nosniff', $this->get($path)->headers->get('X-Content-Type-Options'));
+        }
+    }
+
+    public function test_backups_are_complete_and_old_ones_are_removed(): void
+    {
+        $folder = sys_get_temp_dir() . '/pi_' . bin2hex(random_bytes(6));
+        mkdir($folder);
+        foreach (range(1, 14) as $day) {
+            touch(sprintf('%s/2020-01-%02d_000000.sqlite', $folder, $day));
+        }
+        $this->app->database->getConnection()->statement('create table things as select 42 as answer');
+
+        try {
+            $file = (new Backup($this->app, $folder))->run();
+
+            self::assertSame(42, (int) (new \PDO("sqlite:$file"))->query('select answer from things')->fetchColumn());
+            self::assertCount(14, glob("$folder/*.sqlite"));
+            self::assertFileDoesNotExist("$folder/2020-01-01_000000.sqlite");
+        } finally {
+            array_map(unlink(...), glob("$folder/*"));
+            rmdir($folder);
+        }
+    }
+
+    public function test_the_ready_check_finds_problems(): void
+    {
+        $problems = implode("\n", (new ReadyCheck($this->app))->problems());
+        self::assertStringContainsString('APP_DEBUG', $problems);
+        self::assertStringContainsString('APP_URL', $problems);
+        self::assertStringContainsString('MAILER_DSN', $problems);
+
+        $ready = new App($this->app->root, [
+            'debug' => false,
+            'url' => 'https://example.com',
+            'mail' => ['dsn' => 'smtp://example.com', 'from' => 'hi@example.com'],
+        ] + $this->app->config);
+        (new Migrator($ready->database, $ready->root . '/app/migrations'))->run();
+        self::assertSame([], (new ReadyCheck($ready))->problems());
+    }
+
     public function test_guards_protect_only_the_routes_inside_them(): void
     {
         $this->app->router->guard(CoreTestGuard::class, function (Router $router): void {
@@ -237,6 +306,11 @@ final class CoreTestController
             'password' => 'required',
             'phone' => 'nullable|string',
         ]);
+    }
+
+    public function session(\Symfony\Component\HttpFoundation\Session\SessionInterface $session): array
+    {
+        return ['user_id' => $session->get('user_id')];
     }
 
     public function boom(): never

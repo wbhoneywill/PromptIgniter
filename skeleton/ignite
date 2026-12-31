@@ -4,7 +4,9 @@
 declare(strict_types=1);
 
 use PromptIgniter\App;
+use PromptIgniter\Backup;
 use PromptIgniter\Migrator;
+use PromptIgniter\ReadyCheck;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -21,6 +23,9 @@ $console->register('serve')
     ->addOption('port', 'p', InputOption::VALUE_REQUIRED, 'Port to listen on', '8000')
     ->setCode(function (InputInterface $input, OutputInterface $output): int {
         $address = 'localhost:' . (int) $input->getOption('port');
+        if (getenv('APP_URL') === false) {
+            putenv("APP_URL=http://$address");
+        }
         $output->writeln("<info>Ignited:</info> http://$address  (Ctrl+C to stop)");
         putenv('APP_DEBUG=1');
         passthru(sprintf(
@@ -41,6 +46,23 @@ $console->register('migrate')
         $output->writeln($ran === [] ? 'Nothing to migrate.' : array_map(fn ($name) => "<info>Ran</info> $name", $ran));
 
         return 0;
+    });
+
+$console->register('backup')
+    ->setDescription('Copy the database to storage/backups, keeping the newest 14')
+    ->setCode(function (InputInterface $input, OutputInterface $output): int {
+        $output->writeln('<info>Saved</info> ' . (new Backup(new App(__DIR__)))->run());
+
+        return 0;
+    });
+
+$console->register('check')
+    ->setDescription('Check that this app is ready to be online')
+    ->setCode(function (InputInterface $input, OutputInterface $output): int {
+        $problems = (new ReadyCheck(new App(__DIR__)))->problems();
+        $output->writeln($problems === [] ? '<info>Ready.</info>' : array_map(fn (string $problem): string => "<error>Fix</error> $problem", $problems));
+
+        return $problems === [] ? 0 : 1;
     });
 
 $console->register('routes')

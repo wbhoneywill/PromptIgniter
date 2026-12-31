@@ -6,6 +6,8 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 
 - `php ignite serve`: run it locally (add `--port=8001` if 8000 is taken)
 - `php ignite migrate`: run new migrations
+- `php ignite backup`: copy the database to `storage/backups`; run it before migrating real data
+- `php ignite check`: look for problems before going online
 - `php ignite routes`: list routes
 - `php ignite story`: show the prompts that built the app
 - `composer test`: run the tests
@@ -30,6 +32,9 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 - `$data = $validator->validate($request, ['email' => 'required|email'])` uses Laravel's rules. If it fails, the visitor goes back to the form with errors and their input. This works because a form always posts to the URL that shows it: `GET /clients/new` and `POST /clients/new`.
 - Build form fields with the macros in `app/views/forms.twig`. They handle labels, errors and refilling.
 - `$router->guard(SomeGuard::class, function (Router $router): void { ... })` protects the routes inside it. The guard's `check()` returns null to continue or a `Response` to stop.
+- Paths under `/api/` get JSON errors, a parsed JSON body, no browser session and no CSRF check. Protect them with a token guard; `pi-api` sets that up.
+- Settings that differ between machines are environment variables, read only in `config.php`. Locally they can go in `.env`; list each one in `.env.example`.
+- `full_url('name')` gives a complete address for emails. Templates named `*.txt.twig` are plain text.
 - Constrain placeholders: `/posts/{id<\d+>}`.
 - `throw new HttpException(403, 'Message')` shows an error page. `findOrFail()` gives a 404.
 - A migration returns a function: `return fn (Builder $schema) => $schema->create('posts', function (Blueprint $table) { ... });`
@@ -38,6 +43,7 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 
 - Every POST form contains `{{ csrf_field() }}`. Never bypass the check.
 - Leave Twig escaping on. Don't use `|raw` on anything a user could have typed.
+- Never commit `.env`, or put a password or key anywhere else in the project.
 - Validate input with `Validator` and save only what it returns. Query through Eloquent or bound parameters.
 - If the app has accounts, new routes go behind `RequireLogin` unless they are meant to be public, and records with an owner are only ever reached through that user.
 - Link with `url('route.name')`, not hard-coded paths.

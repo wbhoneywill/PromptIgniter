@@ -9,7 +9,9 @@ use Illuminate\Database\Capsule\Manager as Database;
 use Illuminate\Database\Eloquent\Model as Eloquent;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\Paginator;
+use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,6 +20,7 @@ use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\NativeFileSessionHandler;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
@@ -31,11 +34,15 @@ final class App
     public readonly Database $database;
     public readonly array $config;
 
+    /** Whether this request is for an address under /api/. */
+    private bool $isApi = false;
+
     public function __construct(
         public readonly string $root,
         array $config = [],
         private ?FlashBagAwareSessionInterface $session = null,
     ) {
+        $this->loadEnvironment($root . '/.env');
         $this->config = array_replace(require $root . '/config.php', $config);
         $this->container = new Container();
         $this->database = $this->connect($this->config['database']);
@@ -50,6 +57,8 @@ final class App
 
     public function handle(Request $request): Response
     {
+        $this->isApi = str_starts_with(rawurldecode($request->getPathInfo()), '/api/');
+
         try {
             $response = $this->dispatch($request);
         } catch (ResourceNotFoundException | ModelNotFoundException) {
@@ -58,11 +67,15 @@ final class App
             $response = $this->error(405, 'Method not allowed');
             $response->headers->set('Allow', implode(', ', $e->getAllowedMethods()));
         } catch (InvalidInput $e) {
-            // Forms post to the URL that shows them, so "back to the form" is this same URL.
-            $this->session->getFlashBag()->set('errors', $e->errors);
-            $this->session->getFlashBag()->set('old', $e->old);
-            $response = new RedirectResponse($request->getRequestUri(), 303);
-        } catch (BadRequestException) {
+            if ($this->isApi) {
+                $response = new JsonResponse(['error' => ['message' => $e->getMessage(), 'fields' => $e->errors]], 422);
+            } else {
+                // Forms post to the URL that shows them, so "back to the form" is this same URL.
+                $this->session->getFlashBag()->set('errors', $e->errors);
+                $this->session->getFlashBag()->set('old', $e->old);
+                $response = new RedirectResponse($request->getRequestUri(), 303);
+            }
+        } catch (BadRequestException | JsonException) {
             $response = $this->error(400, 'That request did not make sense');
         } catch (HttpException $e) {
             $response = $this->error($e->status, $e->getMessage());
@@ -71,12 +84,22 @@ final class App
             $response = $this->error(500, 'Something went wrong', $this->config['debug'] ? (string) $e : null);
         }
 
+        $response->headers->add([
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Frame-Options' => 'SAMEORIGIN',
+            'Referrer-Policy' => 'same-origin',
+        ]);
+
         return $response->prepare($request);
     }
 
     private function dispatch(Request $request): Response
     {
-        $session = $this->session ??= $this->startSession($request);
+        // API requests get an empty, throwaway session. They prove who they are with a token on every request,
+        // never with a browser's login cookie, which is what makes it safe for them to skip the CSRF check.
+        $session = $this->isApi
+            ? new Session(new MockArraySessionStorage())
+            : $this->session ??= $this->startSession($request);
         $request->setSession($session);
 
         $csrf = new Csrf($session);
@@ -95,7 +118,12 @@ final class App
         $this->container->call(require $this->root . '/app/boot.php');
 
         [$handler, $params, $guards] = $this->router->match($request);
-        $csrf->check($request);
+
+        if (!$this->isApi) {
+            $csrf->check($request);
+        } elseif ($request->getContentTypeFormat() === 'json' && $request->getContent() !== '') {
+            $request->request->replace($request->toArray());
+        }
 
         foreach ($guards as $guard) {
             $stopped = $this->container->call([$this->container->make($guard), 'check']);
@@ -117,6 +145,10 @@ final class App
 
     private function error(int $status, string $message, ?string $trace = null): Response
     {
+        if ($this->isApi) {
+            return new JsonResponse(['error' => array_filter(['message' => $message, 'trace' => $trace])], $status);
+        }
+
         $e = fn (string $text): string => htmlspecialchars($text, ENT_QUOTES);
 
         // Plain PHP rather than Twig, so it still works when a template is what broke.
@@ -124,6 +156,20 @@ final class App
         require __DIR__ . '/error.php';
 
         return new Response((string) ob_get_clean(), $status);
+    }
+
+    /** Reads .env if there is one. Real environment variables win over it. */
+    private function loadEnvironment(string $file): void
+    {
+        if (!is_file($file)) {
+            return;
+        }
+
+        foreach ((new Dotenv())->parse((string) file_get_contents($file), $file) as $name => $value) {
+            if (getenv($name) === false) {
+                putenv("$name=$value");
+            }
+        }
     }
 
     private function startSession(Request $request): FlashBagAwareSessionInterface

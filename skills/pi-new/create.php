@@ -28,7 +28,7 @@ if (!extension_loaded('pdo_sqlite')) {
 
 $source = dirname(__DIR__, 2) . '/skeleton';
 $files = [];
-$skip = ['vendor', 'composer.lock', '.phpunit.cache', '.DS_Store'];
+$skip = ['vendor', 'composer.lock', '.phpunit.cache', '.DS_Store', '.env'];
 $iterator = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
     new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
     fn (SplFileInfo $file): bool => !in_array($file->getFilename(), $skip, true)

@@ -1,0 +1,12 @@
+# With a domain name, the web server gets and renews an HTTPS certificate by itself.
+{$DOMAIN} {
+	root public/
+	encode zstd br gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header -X-Powered-By
+
+	@hidden path */.*
+	respond @hidden 404
+
+	php_server
+}

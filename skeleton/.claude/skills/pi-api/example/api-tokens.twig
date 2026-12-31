@@ -1,0 +1,45 @@
+{% extends 'layout.twig' %}
+{% import 'forms.twig' as form %}
+
+{% block title %}API tokens · {{ app_name }}{% endblock %}
+
+{% block content %}
+    <h1>API tokens</h1>
+    <p class="lead">A token lets another program use {{ app_name }} as you. Keep it as safe as your password.</p>
+
+    {% if new_token %}
+        <div class="notice" role="status">
+            <p>Copy your new token now. It won't be shown again.</p>
+            <pre>{{ new_token }}</pre>
+        </div>
+    {% endif %}
+
+    <form method="post">
+        {{ csrf_field() }}
+        {{ form.input('name', 'What is it for?', null, {required: true, maxlength: 100}) }}
+        <button>Create token</button>
+    </form>
+
+    {% if not tokens.isEmpty() %}
+        <h2>Your tokens</h2>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th scope="col">Name</th><th scope="col">Created</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                    {% for token in tokens %}
+                        <tr>
+                            <td>{{ token.name }}</td>
+                            <td>{{ token.created_at|date('j M Y') }}</td>
+                            <td>
+                                <form method="post" action="{{ url('tokens.delete', {id: token.id}) }}" onsubmit="return confirm('Delete this token?')">
+                                    {{ csrf_field() }}
+                                    <button class="link-danger" aria-label="Delete {{ token.name }}">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+{% endblock %}

@@ -24,7 +24,7 @@ Work these out from the request and the app. If either is unclear, ask both toge
 |---|---|
 | `2026_01_31_001_create_users.php` | `app/migrations/`, with today's date |
 | `User.php` | `app/Models/` |
-| `Auth.php`, `RequireLogin.php`, `GuestsOnly.php` | `app/Auth/` |
+| `Auth.php`, `PasswordRules.php`, `RequireLogin.php`, `GuestsOnly.php` | `app/Auth/` |
 | `LoginController.php`, `RegisterController.php` | `app/Controllers/` |
 | `login.twig`, `register.twig` | `app/views/auth/` |
 | `LogsIn.php`, `AuthTest.php` | `tests/` |
@@ -64,12 +64,13 @@ Records that existed before now have no owner, so nobody sees them. Tell the use
 ## 6. Check it
 
 1. Run `composer test`.
-2. If `storage/app.sqlite` has data in it, copy it to `storage/app.backup.sqlite` before running `php ignite migrate`.
+2. Run `php ignite backup`, then `php ignite migrate`.
 3. With `php ignite serve` running, check that a protected page redirects to `/login`. Don't create accounts in the user's database. Stop the server if you started it.
 
 ## 7. Finish
 
 Add to `story` in `igniter.json`. Tell the user which pages need a login, who can see what, and these limits:
 
-- There is no "forgot password" yet, because the app can't send email. It also doesn't check that an email address belongs to the person registering.
-- Online, the app must run over HTTPS. Behind a proxy or load balancer, trusted proxies also need setting up in `public/index.php` with `Request::setTrustedProxies()`; without it, login limits treat all visitors as one address.
+- There is no "forgot password" yet. `pi-mail` adds it.
+- The app doesn't check that an email address belongs to the person registering.
+- Online, the app must run over HTTPS. Behind a proxy or load balancer, set `TRUSTED_PROXIES` to its addresses; without it, login limits treat all visitors as one address.

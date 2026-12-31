@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Auth\Auth;
 use App\Models\User;
 
 /** For tests of pages behind a login: `use LogsIn;` then `$this->logIn();`. */
@@ -23,6 +24,7 @@ trait LogsIn
     {
         $user ??= $this->makeUser();
         $this->session->set('user_id', $user->id);
+        $this->session->set('user_mark', Auth::mark($user));
 
         return $user;
     }

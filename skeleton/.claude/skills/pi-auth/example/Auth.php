@@ -34,7 +34,10 @@ final class Auth
         if (!$this->loaded) {
             $this->loaded = true;
             $id = $this->request->hasPreviousSession() ? $this->session->get('user_id') : null;
-            $this->user = $id === null ? null : User::query()->find($id);
+            $user = $id === null ? null : User::query()->find($id);
+            // Changing the password changes the mark, which logs out every other session.
+            $valid = $user !== null && hash_equals(self::mark($user), (string) $this->session->get('user_mark'));
+            $this->user = $valid ? $user : null;
         }
 
         return $this->user;
@@ -99,8 +102,25 @@ final class Auth
         $this->session->migrate(true);
         $this->session->remove('_csrf');
         $this->session->set('user_id', $user->id);
+        $this->session->set('user_mark', self::mark($user));
+        $this->actAs($user);
+    }
+
+    /** Treats this one request as coming from the user, without starting a session. */
+    public function actAs(User $user): void
+    {
         $this->user = $user;
         $this->loaded = true;
+    }
+
+    public function changePassword(User $user, #[\SensitiveParameter] string $password): void
+    {
+        $user->update(['password' => password_hash($password, PASSWORD_DEFAULT)]);
+    }
+
+    public static function mark(User $user): string
+    {
+        return hash('sha256', $user->password);
     }
 
     public function logout(): void

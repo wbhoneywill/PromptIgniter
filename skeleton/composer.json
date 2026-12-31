@@ -4,6 +4,7 @@
     "type": "project",
     "require": {
         "php": "^8.3",
+        "ext-mbstring": "*",
         "ext-pdo_sqlite": "*",
         "illuminate/container": "^13.0",
         "illuminate/database": "^13.0",
@@ -12,6 +13,7 @@
         "illuminate/translation": "^13.0",
         "illuminate/validation": "^13.0",
         "symfony/console": "^7.4 || ^8.0",
+        "symfony/dotenv": "^7.4 || ^8.0",
         "symfony/http-foundation": "^7.4 || ^8.0",
         "symfony/routing": "^7.4 || ^8.0",
         "twig/twig": "^3.20"

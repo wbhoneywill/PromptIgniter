@@ -1,1 +1,4 @@
 FallbackResource /index.php
+
+# Apache hides this header from PHP, and API tokens arrive in it.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1

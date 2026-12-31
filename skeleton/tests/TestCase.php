@@ -23,6 +23,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $this->session = new Session(new MockArraySessionStorage());
         $this->app = new App(dirname(__DIR__), [
             'debug' => true,
+            'url' => 'http://localhost',
+            'mail' => ['dsn' => '', 'from' => 'app@example.com'], // never send real email from a test
             'database' => ['driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true],
         ], $this->session);
         (new Migrator($this->app->database, dirname(__DIR__) . '/app/migrations'))->run();

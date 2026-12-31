@@ -1,4 +1,5 @@
 /vendor/
+/.env
 /storage/*
 !/storage/.gitkeep
 /.phpunit.cache/

@@ -21,6 +21,9 @@ Add an about page that tells our story
 Add clients with a name, email and phone number
 Add invoices for those clients
 Add user accounts, so people only see their own clients and invoices
+Let people reset a forgotten password by email
+Add an API for clients
+Get this ready to go online
 ```
 
 Run `php ignite serve` to see it, and `php ignite story` to see the prompts that built it.
@@ -33,7 +36,9 @@ Run `php ignite serve` to see it, and `php ignite story` to see the prompts that
 | `pi-page` | Adds a page, its route, menu link and test | Ready |
 | `pi-crud` | Adds something to manage, with list, view, add, edit and delete | Ready |
 | `pi-auth` | Adds register, login and logout, and keeps each person's records private | Ready |
-| `pi-api` | Adds a JSON API | Planned |
+| `pi-mail` | Sends email, and adds "forgot password" links | Ready |
+| `pi-api` | Adds a JSON API with personal access tokens | Ready |
+| `pi-deploy` | Puts the app online with Docker, HTTPS and backups | Ready, but its Docker build is untested |
 
 ## What's inside
 
