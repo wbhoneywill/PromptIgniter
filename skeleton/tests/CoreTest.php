@@ -9,9 +9,11 @@ use PromptIgniter\Csrf;
 use PromptIgniter\Migrator;
 use PromptIgniter\Model;
 use PromptIgniter\Redirect;
+use PromptIgniter\Router;
 use PromptIgniter\Validator;
 use PromptIgniter\View;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /** The framework's own promises. If one of these fails, something in core/ broke. */
 final class CoreTest extends TestCase
@@ -133,6 +135,53 @@ final class CoreTest extends TestCase
         self::assertFalse(isset($model->typo));
     }
 
+    public function test_migrations_can_rebuild_linked_tables_but_not_break_links(): void
+    {
+        $dir = sys_get_temp_dir() . '/pi_' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $db = $this->app->database->getConnection();
+        $migrator = new Migrator($this->app->database, $dir);
+
+        try {
+            file_put_contents("$dir/001.php", '<?php return function ($schema) {
+                $schema->create("parents", fn ($t) => $t->id());
+                $schema->create("children", function ($t) { $t->id(); $t->foreignId("parent_id")->constrained(); });
+            };');
+            $migrator->run();
+            $db->table('parents')->insert(['id' => 1]);
+            $db->table('children')->insert(['parent_id' => 1]);
+
+            file_put_contents("$dir/002.php", '<?php return fn ($schema) => $schema->table("parents", fn ($t) => $t->foreignId("owner_id")->nullable()->constrained("parents"));');
+            self::assertSame(['002'], $migrator->run());
+            self::assertSame(1, $db->table('children')->count());
+
+            file_put_contents("$dir/003.php", '<?php return fn ($schema) => $schema->getConnection()->table("parents")->delete();');
+            try {
+                $migrator->run();
+                self::fail('A migration that breaks links should be refused.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('003 would leave broken links', $e->getMessage());
+            }
+            self::assertSame(1, $db->table('parents')->count());
+            self::assertSame(1, (int) $db->scalar('PRAGMA foreign_keys'));
+        } finally {
+            array_map(unlink(...), glob("$dir/*.php"));
+            rmdir($dir);
+        }
+    }
+
+    public function test_guards_protect_only_the_routes_inside_them(): void
+    {
+        $this->app->router->guard(CoreTestGuard::class, function (Router $router): void {
+            $router->get('/_test/inside/{id<\d+>}', [CoreTestController::class, 'item'], '_test.inside');
+        });
+        $this->app->router->get('/_test/outside/{id<\d+>}', [CoreTestController::class, 'item'], '_test.outside');
+
+        $this->assertStatus(403, $this->get('/_test/inside/1'));
+        $this->assertStatus(200, $this->get('/_test/inside/1?key=yes'));
+        $this->assertStatus(200, $this->get('/_test/outside/1'));
+    }
+
     public function test_migrations_run_once_in_order(): void
     {
         $dir = sys_get_temp_dir() . '/pi_' . bin2hex(random_bytes(6));
@@ -149,6 +198,14 @@ final class CoreTest extends TestCase
             array_map(unlink(...), glob("$dir/*.php"));
             rmdir($dir);
         }
+    }
+}
+
+final class CoreTestGuard
+{
+    public function check(Request $request): ?Response
+    {
+        return $request->query->get('key') === 'yes' ? null : new Response('No', 403);
     }
 }
 

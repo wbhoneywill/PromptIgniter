@@ -15,6 +15,7 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 | What | Where |
 |---|---|
 | Routes | `app/routes.php`, every route named |
+| Per-request setup | `app/boot.php` |
 | Controllers | `app/Controllers/`, one per page or resource |
 | Models | `app/Models/`, extending `PromptIgniter\Model` (Eloquent) |
 | Migrations | `app/migrations/YYYY_MM_DD_NNN_what_it_does.php` |
@@ -28,6 +29,7 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 - Return a string for HTML, an array for JSON, or a Symfony `Response`. After a successful POST, `return $redirect->to('clients.show', ['id' => 1], 'Client added.')`; the layout shows the message once.
 - `$data = $validator->validate($request, ['email' => 'required|email'])` uses Laravel's rules. If it fails, the visitor goes back to the form with errors and their input. This works because a form always posts to the URL that shows it: `GET /clients/new` and `POST /clients/new`.
 - Build form fields with the macros in `app/views/forms.twig`. They handle labels, errors and refilling.
+- `$router->guard(SomeGuard::class, function (Router $router): void { ... })` protects the routes inside it. The guard's `check()` returns null to continue or a `Response` to stop.
 - Constrain placeholders: `/posts/{id<\d+>}`.
 - `throw new HttpException(403, 'Message')` shows an error page. `findOrFail()` gives a 404.
 - A migration returns a function: `return fn (Builder $schema) => $schema->create('posts', function (Blueprint $table) { ... });`
@@ -37,6 +39,7 @@ A small PHP app, built by prompting. `core/` is the framework, `app/` is this pr
 - Every POST form contains `{{ csrf_field() }}`. Never bypass the check.
 - Leave Twig escaping on. Don't use `|raw` on anything a user could have typed.
 - Validate input with `Validator` and save only what it returns. Query through Eloquent or bound parameters.
+- If the app has accounts, new routes go behind `RequireLogin` unless they are meant to be public, and records with an owner are only ever reached through that user.
 - Link with `url('route.name')`, not hard-coded paths.
 - Don't edit `core/` to add a feature. If a feature truly needs it, tell the user why first.
 - Don't edit a migration that has already run; add a new one.

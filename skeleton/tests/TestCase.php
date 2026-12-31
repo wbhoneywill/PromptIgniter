@@ -57,6 +57,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     protected function assertDontSee(string $text, Response $response): void
     {
+        $this->assertStatus(200, $response); // or this would pass on any redirect or error page
         self::assertStringNotContainsString(htmlspecialchars($text, ENT_QUOTES), (string) $response->getContent());
     }
 

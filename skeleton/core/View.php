@@ -42,6 +42,12 @@ final class View
         $this->twig->addFunction(new TwigFunction('message', fn () => $this->flashed('message')[0] ?? null));
     }
 
+    /** Adds a function that every template can call. Its output is escaped like any other value. */
+    public function addFunction(string $name, callable $function): void
+    {
+        $this->twig->addFunction(new TwigFunction($name, $function));
+    }
+
     public function render(string $template, array $data = []): string
     {
         return $this->twig->render($template, $data);

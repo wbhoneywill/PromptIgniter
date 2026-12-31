@@ -1,0 +1,18 @@
+{% extends 'layout.twig' %}
+{% import 'forms.twig' as form %}
+
+{% block title %}Log in · {{ app_name }}{% endblock %}
+
+{% block content %}
+    <h1>Log in</h1>
+
+    <form method="post">
+        {{ csrf_field() }}
+        {{ form.input('email', 'Email', null, {type: 'email', required: true, autocomplete: 'username'}) }}
+        {{ form.input('password', 'Password', null, {type: 'password', required: true, autocomplete: 'current-password'}) }}
+        <div class="actions">
+            <button>Log in</button>
+            <a href="{{ url('register') }}">Create an account</a>
+        </div>
+    </form>
+{% endblock %}

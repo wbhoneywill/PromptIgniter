@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\NativeFileSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
@@ -42,6 +43,7 @@ final class App
         $this->router = new Router();
         (require $root . '/app/routes.php')($this->router);
 
+        $this->container->instance(Container::class, $this->container);
         $this->container->instance(self::class, $this);
         $this->container->instance(Router::class, $this->router);
     }
@@ -83,13 +85,24 @@ final class App
         Paginator::currentPathResolver(fn (): string => $request->getPathInfo());
         Paginator::currentPageResolver(fn (string $name = 'page'): int => min(max(1, $request->query->getInt($name, 1)), 1_000_000));
 
+        // Anything registered with scoped() lasts for one request, so it can never leak into the next visitor's.
+        $this->container->forgetScopedInstances();
         $this->container->instance(Request::class, $request);
         $this->container->instance(SessionInterface::class, $session);
         $this->container->instance(FlashBagAwareSessionInterface::class, $session);
         $this->container->instance(View::class, $view);
 
-        [$handler, $params] = $this->router->match($request);
+        $this->container->call(require $this->root . '/app/boot.php');
+
+        [$handler, $params, $guards] = $this->router->match($request);
         $csrf->check($request);
+
+        foreach ($guards as $guard) {
+            $stopped = $this->container->call([$this->container->make($guard), 'check']);
+            if ($stopped instanceof Response) {
+                return $stopped;
+            }
+        }
 
         // The container fills in type-hinted arguments; route placeholders match by name.
         [$class, $method] = $handler;
@@ -115,12 +128,24 @@ final class App
 
     private function startSession(Request $request): FlashBagAwareSessionInterface
     {
+        // Kept in the app's own folder, under its own cookie name, so other PHP apps can't expire or clash with them.
+        $folder = $this->root . '/storage/sessions';
+        if (!is_dir($folder)) {
+            mkdir($folder, 0700, true);
+        }
+        $lifetime = $this->config['session_days'] * 86400;
+
         return new Session(new NativeSessionStorage([
+            'name' => 'pi_' . substr(sha1($this->config['name']), 0, 12),
+            'cookie_lifetime' => $lifetime,
+            'gc_maxlifetime' => $lifetime,
+            'gc_probability' => 1,
+            'gc_divisor' => 100,
             'use_strict_mode' => 1,
             'cookie_httponly' => 1,
             'cookie_samesite' => 'Lax',
             'cookie_secure' => $request->isSecure() ? 1 : 0,
-        ]));
+        ], new NativeFileSessionHandler($folder)));
     }
 
     private function connect(array $config): Database

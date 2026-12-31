@@ -52,6 +52,10 @@ For "an invoice belongs to a client":
 - The database refuses to delete a client that has invoices. In `ClientController::delete`, check first and redirect back to the client with a message saying why. Don't delete the invoices along with it unless the user asks.
 - If there are no clients yet, the invoice form should say so and link to adding one.
 
+## If the app has accounts
+
+When `app/Auth/Auth.php` exists, put the new routes inside the `RequireLogin` guard and the menu link inside `{% if user() %}`. If other resources belong to a user, this one does too: follow "Make records private to each person" in `../pi-auth/SKILL.md`, with `user_id` in the first migration and not nullable, and add an ownership test.
+
 ## Twig traps
 
 - An empty date passed to `|date` prints today. Write `invoice.due_on ? invoice.due_on|date('j M Y') : '–'`.
@@ -67,7 +71,7 @@ For "an invoice belongs to a client":
 
 Add to `story` in `igniter.json`. Tell the user the URL, the fields you chose and anything you assumed.
 
-If the app has no login yet, say plainly that anyone who can open it can see and change these records, so it needs one before going online.
+If the app has no login yet, say plainly that anyone who can open it can see and change these records, so it needs one before going online. `pi-auth` adds it.
 
 ## Adding fields later
 

@@ -20,6 +20,9 @@ final class Router
 {
     public readonly RouteCollection $routes;
 
+    /** @var list<class-string> */
+    private array $guards = [];
+
     public function __construct()
     {
         $this->routes = new RouteCollection();
@@ -37,15 +40,37 @@ final class Router
         $this->add('POST', $path, $handler, $name);
     }
 
-    /** @return array{array{class-string, string}, array<string, string>} the handler and its placeholders */
+    /**
+     * Protects every route added inside the function.
+     *
+     *     $router->guard(RequireLogin::class, function (Router $router): void { ... });
+     *
+     * The guard's check() method runs before the controller. It returns null to let the visitor
+     * through, or a Response (such as a redirect) to stop them.
+     *
+     * @param class-string $guard
+     */
+    public function guard(string $guard, callable $routes): void
+    {
+        $outer = $this->guards;
+        $this->guards[] = $guard;
+        try {
+            $routes($this);
+        } finally {
+            $this->guards = $outer;
+        }
+    }
+
+    /** @return array{array{class-string, string}, array<string, string>, list<class-string>} handler, placeholders, guards */
     public function match(Request $request): array
     {
         $context = (new RequestContext())->fromRequest($request);
         $match = (new UrlMatcher($this->routes, $context))->matchRequest($request);
         $handler = $match['_handler'];
-        unset($match['_handler'], $match['_route']);
+        $guards = $match['_guards'];
+        unset($match['_handler'], $match['_guards'], $match['_route']);
 
-        return [$handler, $match];
+        return [$handler, $match, $guards];
     }
 
     public function url(string $name, array $params = []): string
@@ -59,6 +84,10 @@ final class Router
             throw new \LogicException("There is already a route named '$name'.");
         }
 
-        $this->routes->add($name, new Route($path, ['_handler' => $handler], methods: [$method]));
+        $this->routes->add($name, new Route(
+            $path,
+            ['_handler' => $handler, '_guards' => $this->guards],
+            methods: [$method],
+        ));
     }
 }
